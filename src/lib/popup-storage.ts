@@ -3,36 +3,36 @@ import type { PopupConfig, PopupSlide, PopupTheme } from "@/types/popup";
 
 export const DEFAULT_POPUP_CONFIG: PopupConfig = {
   isActive: true,
-  theme: "halloween",
-  title: "Temporada de Halloween",
-  subtitle: "Playeras exclusivas Halloween",
+  theme: "navidad",
+  title: "Temporada Navideña",
+  subtitle: "Playeras Navideñas, Regalos & Diseños Exclusivos",
   buttonText: "Ver Producto",
   displayFrequency: "always",
   autoPlayInterval: 4,
   slides: [
     {
       id: "slide-1",
-      title: "Playera Demon Hunters — Calaveras y Cazadores",
-      subtitle: "Estampado DTF alta definición sobre 100% algodón",
-      badge: "🎃 Más Pedida",
-      imageUrl: "/uploads/3b541247-1378-4fa9-b9c2-877ffb182bd8.jpg",
-      linkUrl: "/producto/playerasdhsemi",
+      title: "Playera Santa Claus Retro — Merry Christmas",
+      subtitle: "Estampado DTF alta definición sobre 100% algodón suave",
+      badge: "🎄 Especial Navidad",
+      imageUrl: "/uploads/navidad-playera-santa-mockup.jpg",
+      linkUrl: "/catalogo",
     },
     {
       id: "slide-2",
-      title: "Playera Jurassic Spooky World — Edición Nocturna",
-      subtitle: "Colores vibrantes resistentes a lavadas",
-      badge: "🦖 Edición Limitada",
-      imageUrl: "/uploads/5622e428-60b6-46cf-b2ec-a0a4699db75f.jpg",
-      linkUrl: "/producto/playerasjp",
+      title: "Playeras Navideñas Familiares & Parejas",
+      subtitle: "Colores festivos y diseños personalizados para tus posadas",
+      badge: "🎁 Más Pedidas",
+      imageUrl: "/uploads/ARTE-PNG-8-telegram-plantillasPrEmiumFree.png",
+      linkUrl: "/personalizador",
     },
     {
       id: "slide-3",
-      title: "Playera Anime Jujutsu Kaisen — Modo Oscuro",
-      subtitle: "Elige tu diseño favorito o personalízala con nosotros",
-      badge: "⚡ Novedad Spooky",
-      imageUrl: "/uploads/e00455a2-01d0-4895-80d6-7c2bc6fc2efc.jpg",
-      linkUrl: "/producto/jujutsu-kaisen-tshirts",
+      title: "Diseños Personalizados para Navidad & Año Nuevo",
+      subtitle: "Mándanos tu diseño o frase navideña favorita y lo estampamos",
+      badge: "✨ Edición Festiva",
+      imageUrl: "/uploads/ARTE-PNG-10-telegram-plantillasPrEmiumFree.png",
+      linkUrl: "/personalizador",
     },
   ],
   updatedAt: new Date().toISOString(),
@@ -55,13 +55,29 @@ export async function getPopupConfig(): Promise<PopupConfig> {
       slides = DEFAULT_POPUP_CONFIG.slides;
     }
 
+    // Transición estacional automática: si venía de Halloween, migrar a Navidad
+    const rawTheme = (row.theme as PopupTheme) || "navidad";
+    const effectiveTheme: PopupTheme = rawTheme === "halloween" ? "navidad" : rawTheme;
+    const effectiveTitle = row.title === "Temporada de Halloween" ? DEFAULT_POPUP_CONFIG.title : row.title;
+    const effectiveSubtitle = row.subtitle === "Playeras exclusivas Halloween"
+      ? DEFAULT_POPUP_CONFIG.subtitle
+      : (row.subtitle || undefined);
+
+    let effectiveSlides = slides;
+    if (
+      slides.length === 0 ||
+      slides.some((s) => s.title.includes("Demon Hunters") || s.title.includes("Halloween") || s.badge?.includes("Spooky"))
+    ) {
+      effectiveSlides = DEFAULT_POPUP_CONFIG.slides;
+    }
+
     return {
       isActive: row.isActive,
-      theme: (row.theme as PopupTheme) || "halloween",
-      title: row.title,
-      subtitle: row.subtitle || undefined,
-      buttonText: row.buttonText || undefined,
-      slides,
+      theme: effectiveTheme,
+      title: effectiveTitle,
+      subtitle: effectiveSubtitle,
+      buttonText: row.buttonText || "Ver Producto",
+      slides: effectiveSlides,
       autoPlayInterval: row.autoPlayInterval,
       displayFrequency: (row.displayFrequency as PopupConfig["displayFrequency"]) || "always",
       updatedAt: row.updatedAt.toISOString(),
@@ -80,7 +96,7 @@ export async function savePopupConfig(config: PopupConfig): Promise<PopupConfig>
       create: {
         id: "main",
         isActive: config.isActive ?? true,
-        theme: config.theme || "halloween",
+        theme: config.theme || "navidad",
         title: config.title || DEFAULT_POPUP_CONFIG.title,
         subtitle: config.subtitle || null,
         buttonText: config.buttonText || "Ver Producto",
@@ -90,7 +106,7 @@ export async function savePopupConfig(config: PopupConfig): Promise<PopupConfig>
       },
       update: {
         isActive: config.isActive ?? true,
-        theme: config.theme || "halloween",
+        theme: config.theme || "navidad",
         title: config.title || DEFAULT_POPUP_CONFIG.title,
         subtitle: config.subtitle || null,
         buttonText: config.buttonText || "Ver Producto",
@@ -109,7 +125,7 @@ export async function savePopupConfig(config: PopupConfig): Promise<PopupConfig>
 
     return {
       isActive: row.isActive,
-      theme: (row.theme as PopupTheme) || "halloween",
+      theme: (row.theme as PopupTheme) || "navidad",
       title: row.title,
       subtitle: row.subtitle || undefined,
       buttonText: row.buttonText || undefined,

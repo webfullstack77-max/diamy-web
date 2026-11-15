@@ -7,7 +7,7 @@ import FloatingWhatsApp from "@/components/layout/FloatingWhatsApp";
 import PublicOnly from "@/components/layout/PublicOnly";
 import AutoRefresh from "@/components/AutoRefresh";
 import PageTracker from "@/components/analytics/PageTracker";
-import HalloweenFloating from "@/components/layout/HalloweenFloating";
+import ChristmasFloating from "@/components/layout/ChristmasFloating";
 import ThemedPopup from "@/components/popups/ThemedPopup";
 import "./globals.css";
 
@@ -114,7 +114,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <PageTracker />
         <PublicOnly>
           <Header />
-          <HalloweenFloating />
+          <ChristmasFloating />
           <ThemedPopup />
         </PublicOnly>
         <main className="flex-1">

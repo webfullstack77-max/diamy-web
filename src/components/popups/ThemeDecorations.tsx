@@ -94,20 +94,34 @@ export default function ThemeDecorations({ theme }: Props) {
     case "navidad":
       return (
         <>
-          {/* Ramas de pino y esferas en el borde superior */}
-          <div className="absolute -top-3 left-4 flex gap-1 z-20 pointer-events-none text-2xl">
-            <span>🎄</span>
-            <span className="text-sm">✨</span>
-          </div>
-          <div className="absolute -top-3 right-16 flex gap-1 z-20 pointer-events-none text-2xl">
-            <span className="text-sm">✨</span>
-            <span>🔔</span>
+          {/* Gorrito de Santa Claus decorando la esquina superior izquierda */}
+          <div className="absolute -top-4 -left-3 pointer-events-none z-30 transform -rotate-12 drop-shadow-md">
+            <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
+              <path d="M10 28 C12 12, 28 8, 34 14 C32 18, 30 24, 28 28 Z" fill="#dc2626" />
+              <path d="M28 14 C31 16, 33 20, 31 22 C30 20, 29 17, 28 14 Z" fill="#b91c1c" />
+              <circle cx="33" cy="18" r="4" fill="#ffffff" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.2))" />
+              <rect x="6" y="27" width="26" height="6" rx="3" fill="#ffffff" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.2))" />
+            </svg>
           </div>
 
-          {/* Nieve decorativa en esquinas */}
-          <div className="absolute top-2 left-2 text-emerald-300/40 text-lg pointer-events-none">❄️</div>
-          <div className="absolute top-3 right-8 text-emerald-300/40 text-sm pointer-events-none">❄️</div>
-          <div className="absolute bottom-2 right-3 text-emerald-300/30 text-lg pointer-events-none">❄️</div>
+          {/* Guirnalda de pino festivo con esferas en el borde superior */}
+          <div className="absolute -top-2 left-8 right-14 flex justify-between items-center z-20 pointer-events-none text-xl">
+            <div className="flex items-center gap-1">
+              <span className="text-base">🎄</span>
+              <span className="text-xs text-amber-300 drop-shadow">✨</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm drop-shadow">🔔</span>
+              <span className="text-xs text-red-400 drop-shadow">🎁</span>
+              <span className="text-sm drop-shadow">⭐</span>
+            </div>
+          </div>
+
+          {/* Copos de nieve decorativos y destellos en las esquinas */}
+          <div className="absolute top-2 left-2 text-cyan-200/60 text-lg pointer-events-none animate-pulse" style={{ animationDuration: "3s" }}>❄️</div>
+          <div className="absolute top-3 right-8 text-cyan-100/50 text-sm pointer-events-none">❅</div>
+          <div className="absolute bottom-2 left-3 text-cyan-200/40 text-sm pointer-events-none">❄️</div>
+          <div className="absolute bottom-2 right-3 text-cyan-100/50 text-base pointer-events-none">✨</div>
         </>
       );
 

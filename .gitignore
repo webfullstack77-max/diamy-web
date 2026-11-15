@@ -52,6 +52,7 @@ next-env.d.ts
 !/public/uploads/.gitkeep
 !/public/uploads/designs/
 !/public/uploads/ARTE-PNG*
+!/public/uploads/navidad-*
 
 # Legacy local data files
 /src/data/popup-config.json

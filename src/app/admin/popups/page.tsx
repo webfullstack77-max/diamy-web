@@ -131,7 +131,7 @@ export default function AdminPopupsPage() {
       subtitle: prod.category?.name ? `Categoría: ${prod.category.name} · $${prod.price} MXN` : `$${prod.price} MXN`,
       imageUrl: firstImg,
       linkUrl: `/producto/${prod.slug}`,
-      badge: config.theme === "halloween" ? "🎃 Spooky Pick" : "⭐ Recomendado",
+      badge: config.theme === "navidad" ? "🎄 Especial Navidad" : (config.theme === "halloween" ? "🎃 Spooky Pick" : "⭐ Recomendado"),
     });
     setPickerOpen(false);
     setPickerSlideIndex(null);
