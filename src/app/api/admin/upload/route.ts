@@ -7,8 +7,10 @@ import sharp from "sharp";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
+const ALLOWED_PDF_TYPES = ["application/pdf"];
 const MAX_IMAGE_SIZE = 60 * 1024 * 1024; // 60MB
 const MAX_VIDEO_SIZE = 60 * 1024 * 1024; // 60MB
+const MAX_PDF_SIZE = 60 * 1024 * 1024; // 60MB
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,18 +28,39 @@ export async function POST(request: NextRequest) {
 
   const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type);
   const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
+  const isPdf = ALLOWED_PDF_TYPES.includes(file.type) || file.name.toLowerCase().endsWith(".pdf");
 
-  if (!isImage && !isVideo) {
-    return NextResponse.json({ error: "Tipo de archivo no permitido (usa JPG, PNG, WebP, MP4 o WebM)" }, { status: 400 });
+  if (!isImage && !isVideo && !isPdf) {
+    return NextResponse.json({ error: "Tipo de archivo no permitido (usa JPG, PNG, WebP, PDF, MP4 o WebM)" }, { status: 400 });
   }
 
-  const maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+  const maxSize = isPdf ? MAX_PDF_SIZE : isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
   if (file.size > maxSize) {
-    return NextResponse.json({ error: `Archivo demasiado grande (máx ${isVideo ? "50" : "30"}MB)` }, { status: 400 });
+    return NextResponse.json({ error: `Archivo demasiado grande (máx 60MB)` }, { status: 400 });
   }
 
   const uploadDir = join(process.cwd(), "public", "uploads");
   await mkdir(uploadDir, { recursive: true });
+
+  if (isPdf) {
+    const raw = Buffer.from(await file.arrayBuffer());
+    const cleanBase = file.name
+      .replace(/\.pdf$/i, "")
+      .replace(/[^a-zA-Z0-9._-]/g, "-")
+      .replace(/-+/g, "-")
+      .slice(0, 80) || `catalogo-${Date.now()}`;
+    const { existsSync } = await import("fs");
+    let filename = `${cleanBase}.pdf`;
+    if (existsSync(join(uploadDir, filename))) {
+      filename = `${cleanBase}-${uuidv4().slice(0, 6)}.pdf`;
+    }
+    await writeFile(join(uploadDir, filename), raw);
+    return NextResponse.json({
+      url: `/uploads/${filename}`,
+      size: raw.length,
+      format: "pdf",
+    });
+  }
 
   if (isVideo) {
     // Videos: guardar directamente sin procesar

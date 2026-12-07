@@ -14,7 +14,7 @@ import LocalCuernavacaSection from "@/components/home/LocalCuernavacaSection";
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [categories, testimonials, featuredProducts, productOfMonthItems, clientWorks, quickFastItems] = await Promise.all([
+  const [categories, testimonials, featuredProducts, productOfMonthItems, clientWorks, quickFastItems, quickFastCatalogs] = await Promise.all([
     prisma.category.findMany({ where: { parentId: null }, orderBy: { name: "asc" } }),
     prisma.testimonial.findMany({ where: { isPublished: true, isSubmitted: true }, orderBy: { submittedAt: "desc" } }),
     prisma.product.findMany({
@@ -37,6 +37,11 @@ export default async function HomePage() {
       where: { isActive: true },
       orderBy: [{ order: "asc" }, { createdAt: "desc" }],
       select: { id: true, imageUrl: true, description: true, order: true },
+    }),
+    prisma.quickFastCatalog.findMany({
+      where: { isActive: true },
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      select: { id: true, title: true, subtitle: true, pdfUrl: true, badge: true, order: true },
     }),
   ]);
 
@@ -164,8 +169,8 @@ export default async function HomePage() {
       {/* Categories */}
       <CategoryGrid categories={categories} />
 
-      {/* Carrusel Navideño Quick & Fast (auto-actualizable en vivo) */}
-      <QuickFastCarousel items={quickFastItems} />
+      {/* Carrusel Navideño Quick & Fast + Buzones PDF (auto-actualizable en vivo) */}
+      <QuickFastCarousel items={quickFastItems} catalogs={quickFastCatalogs} />
 
       {/* Simulador de Playeras DTF Banner */}
       <DTFSimulatorPromo />

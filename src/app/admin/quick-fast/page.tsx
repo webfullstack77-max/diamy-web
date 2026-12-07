@@ -18,6 +18,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import QuickFastCatalogsManager from "@/components/admin/QuickFastCatalogsManager";
 
 interface QuickFastItem {
   id: string;
@@ -956,6 +957,9 @@ export default function QuickFastAdminPage() {
           </DndContext>
         )}
       </div>
+
+      {/* BUZONES DE CATÁLOGOS PDF */}
+      <QuickFastCatalogsManager onChange={notifyLiveLanding} onToast={showToast} />
     </div>
   );
 }

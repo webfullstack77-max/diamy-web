@@ -322,3 +322,17 @@ model QuickFastItem {
   @@map("quick_fast_items")
 }
 
+model QuickFastCatalog {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String   @default("")
+  pdfUrl    String
+  badge     String   @default("🎄 PDF")
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("quick_fast_catalogs")
+}
+

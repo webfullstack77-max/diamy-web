@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
+import ChristmasMailboxes, {
+  type QuickFastCatalogData,
+} from "@/components/home/ChristmasMailboxes";
 
 export interface QuickFastItemData {
   id: string;
@@ -38,8 +41,10 @@ function buildSignature(list: QuickFastItemData[]): string {
 
 export default function QuickFastCarousel({
   items: initialItems,
+  catalogs = [],
 }: {
   items: QuickFastItemData[];
+  catalogs?: QuickFastCatalogData[];
 }) {
   const [liveItems, setLiveItems] = useState<QuickFastItemData[] | null>(null);
   const items = liveItems ?? initialItems;
@@ -262,7 +267,7 @@ export default function QuickFastCarousel({
     });
   };
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && catalogs.length === 0) return null;
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://diamylasercut.com.mx").replace(/\/$/, "");
@@ -478,7 +483,7 @@ export default function QuickFastCarousel({
             </div>
 
             {/* CARRUSEL */}
-            {useInfiniteDuplicate ? (
+            {items.length > 0 && (useInfiniteDuplicate ? (
               /* Modo completo (6+ fotos): loop infinito continuo con arrastre y flechas */
               <div className="relative z-10 group/qf">
                 <button
@@ -535,7 +540,10 @@ export default function QuickFastCarousel({
                   {items.map((item, idx) => renderCard(item, idx, item.id))}
                 </div>
               </div>
-            )}
+            ))}
+
+            {/* BUZONES NAVIDEÑOS DE CATÁLOGOS PDF */}
+            <ChristmasMailboxes initialCatalogs={catalogs} />
           </div>
         </div>
       </div>
