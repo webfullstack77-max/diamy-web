@@ -8,12 +8,13 @@ import ProductOfMonth from "@/components/home/ProductOfMonth";
 import DailyPromoModal from "@/components/home/DailyPromoModal";
 import RealWorksCarousel from "@/components/home/RealWorksCarousel";
 import DTFSimulatorPromo from "@/components/home/DTFSimulatorPromo";
+import QuickFastCarousel from "@/components/home/QuickFastCarousel";
 import LocalCuernavacaSection from "@/components/home/LocalCuernavacaSection";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [categories, testimonials, featuredProducts, productOfMonthItems, clientWorks] = await Promise.all([
+  const [categories, testimonials, featuredProducts, productOfMonthItems, clientWorks, quickFastItems] = await Promise.all([
     prisma.category.findMany({ where: { parentId: null }, orderBy: { name: "asc" } }),
     prisma.testimonial.findMany({ where: { isPublished: true, isSubmitted: true }, orderBy: { submittedAt: "desc" } }),
     prisma.product.findMany({
@@ -31,6 +32,11 @@ export default async function HomePage() {
       where: { isActive: true },
       orderBy: [{ order: "asc" }, { createdAt: "desc" }],
       include: { product: { select: { id: true, title: true, slug: true, price: true, images: true } } },
+    }),
+    prisma.quickFastItem.findMany({
+      where: { isActive: true },
+      orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+      select: { id: true, imageUrl: true, description: true, order: true },
     }),
   ]);
 
@@ -157,6 +163,11 @@ export default async function HomePage() {
 
       {/* Categories */}
       <CategoryGrid categories={categories} />
+
+      {/* Carrusel Navideño Quick & Fast */}
+      {quickFastItems.length > 0 && (
+        <QuickFastCarousel items={quickFastItems} />
+      )}
 
       {/* Simulador de Playeras DTF Banner */}
       <DTFSimulatorPromo />

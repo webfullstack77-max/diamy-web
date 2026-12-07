@@ -310,3 +310,15 @@ model PuntoTextilOrder {
   @@map("punto_textil_orders")
 }
 
+model QuickFastItem {
+  id          String   @id @default(cuid())
+  imageUrl    String
+  description String   @default("")
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("quick_fast_items")
+}
+

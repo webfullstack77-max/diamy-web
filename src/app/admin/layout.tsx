@@ -10,6 +10,7 @@ export const metadata = { title: "Admin | Diamy" };
 const NAV_ITEMS = [
   { href: "/admin", icon: "dashboard", label: "Dashboard" },
   { href: "/admin/productos", icon: "inventory_2", label: "Productos" },
+  { href: "/admin/quick-fast", icon: "bolt", label: "Quick & Fast" },
   { href: "/admin/plantillas", icon: "checkroom", label: "Plantillas" },
   { href: "/admin/mockups", icon: "imagesearch_roller", label: "Mockups" },
   { href: "/admin/mockups-dm", icon: "style", label: "Mockups Pro" },
