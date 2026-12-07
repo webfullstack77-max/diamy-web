@@ -26,6 +26,7 @@ export interface Product {
   subcategory?: Category | null;
   isActive: boolean;
   isFeatured: boolean;
+  featuredOrder?: number;
   isCollection: boolean;
   variablePrice: boolean;
   hasDimensions: boolean;

@@ -43,6 +43,7 @@ model Product {
   subcategory   Category? @relation("ProductSubcategory", fields: [subcategoryId], references: [id])
   isActive        Boolean   @default(true)
   isFeatured      Boolean   @default(false)
+  featuredOrder   Int       @default(0)
   isCollection    Boolean   @default(false)
   isMassiveGallery Boolean  @default(false)
   variablePrice   Boolean   @default(false)

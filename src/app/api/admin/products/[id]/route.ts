@@ -45,6 +45,50 @@ export async function PUT(
   return NextResponse.json(product);
 }
 
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const body = await request.json();
+  const data: { isFeatured?: boolean; featuredOrder?: number; isActive?: boolean } = {};
+
+  if (typeof body.isFeatured === "boolean") {
+    data.isFeatured = body.isFeatured;
+    if (body.isFeatured && typeof body.featuredOrder !== "number") {
+      const lastFeatured = await prisma.product.findFirst({
+        where: { isFeatured: true, NOT: { id } },
+        orderBy: { featuredOrder: "desc" },
+        select: { featuredOrder: true },
+      });
+      data.featuredOrder = lastFeatured ? lastFeatured.featuredOrder + 1 : 0;
+    }
+  }
+
+  if (typeof body.featuredOrder === "number") {
+    data.featuredOrder = body.featuredOrder;
+  }
+
+  if (typeof body.isActive === "boolean") {
+    data.isActive = body.isActive;
+  }
+
+  const product = await prisma.product.update({
+    where: { id },
+    data,
+    select: { id: true, isFeatured: true, featuredOrder: true, isActive: true },
+  });
+
+  revalidatePublicPages();
+  return NextResponse.json(product);
+}
+
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

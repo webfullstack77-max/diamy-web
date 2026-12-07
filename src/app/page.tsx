@@ -19,8 +19,8 @@ export default async function HomePage() {
     prisma.product.findMany({
       where: { isActive: true, isFeatured: true },
       include: { category: true },
-      orderBy: { createdAt: "desc" },
-      take: 8,
+      orderBy: [{ featuredOrder: "asc" }, { createdAt: "desc" }],
+      take: 24,
     }),
     prisma.productOfMonthItem.findMany({
       where: { isActive: true },
