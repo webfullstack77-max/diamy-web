@@ -284,6 +284,55 @@ export default function QuickFastAdminPage() {
     loadItems();
   }, [loadItems]);
 
+  // Optimizar imágenes grandes en el navegador antes de subir (evita bloqueos por peso)
+  const optimizeImageIfNeeded = useCallback(async (file: File): Promise<File> => {
+    if (file.size <= 700 * 1024 || file.type === "image/gif") return file;
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const MAX_DIM = 1400;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          if (width >= height) {
+            height = Math.round((height * MAX_DIM) / width);
+            width = MAX_DIM;
+          } else {
+            width = Math.round((width * MAX_DIM) / height);
+            height = MAX_DIM;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(file);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return resolve(file);
+            const base =
+              file.name && file.name !== "image.png"
+                ? file.name.replace(/\.[^.]+$/, "")
+                : `quick-fast-${Date.now()}`;
+            resolve(new File([blob], `${base}.jpg`, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.88
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  }, []);
+
   const uploadImageFile = useCallback(
     async (file: File) => {
       if (!file.type.startsWith("image/")) {
@@ -293,13 +342,19 @@ export default function QuickFastAdminPage() {
 
       setUploading(true);
       try {
-        const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+        const processed = await optimizeImageIfNeeded(file);
+        const ext =
+          processed.type === "image/png"
+            ? "png"
+            : processed.type === "image/webp"
+            ? "webp"
+            : "jpg";
         const safeName =
-          file.name && file.name !== "image.png"
-            ? file.name
+          processed.name && processed.name !== "image.png"
+            ? processed.name
             : `quick-fast-${Date.now()}.${ext}`;
 
-        const renamedFile = new File([file], safeName, { type: file.type });
+        const renamedFile = new File([processed], safeName, { type: processed.type });
         const fd = new FormData();
         fd.append("file", renamedFile);
 
@@ -308,7 +363,17 @@ export default function QuickFastAdminPage() {
           body: fd,
         });
 
-        const data = await res.json();
+        const rawText = await res.text();
+        let data: { url?: string; error?: string } = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          if (res.status === 413) {
+            throw new Error("La imagen es demasiado pesada para el servidor. Intenta de nuevo.");
+          }
+          throw new Error(`El servidor respondió con error (${res.status}). Intenta de nuevo.`);
+        }
+
         if (!res.ok || !data.url) {
           throw new Error(data.error || "Error al subir imagen");
         }
@@ -326,7 +391,7 @@ export default function QuickFastAdminPage() {
         setUploading(false);
       }
     },
-    [showToast]
+    [showToast, optimizeImageIfNeeded]
   );
 
   // Pegar imagen directamente desde el portapapeles con Ctrl+V en cualquier parte de la página
