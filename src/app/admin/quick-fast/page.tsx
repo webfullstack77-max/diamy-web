@@ -464,6 +464,18 @@ export default function QuickFastAdminPage() {
     }
   }
 
+  const notifyLiveLanding = useCallback(() => {
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("diamy-quick-fast");
+        ch.postMessage({ type: "updated", ts: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignorar si BroadcastChannel no está disponible
+    }
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!imageUrl) {
@@ -489,6 +501,7 @@ export default function QuickFastAdminPage() {
       setImageUrl("");
       setDescription("");
       setOptStatus(null);
+      notifyLiveLanding();
       showToast("🎄 ¡Guardado! Ya se muestra automáticamente en el carrusel del inicio", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Error al guardar", "error");
@@ -509,6 +522,7 @@ export default function QuickFastAdminPage() {
     }
     const updated = await res.json();
     setItems((prev) => prev.map((it) => (it.id === id ? updated : it)));
+    notifyLiveLanding();
     showToast("Descripción actualizada", "success");
   }
 
@@ -530,6 +544,7 @@ export default function QuickFastAdminPage() {
       showToast("No se pudo cambiar la visibilidad", "error");
       return;
     }
+    notifyLiveLanding();
     showToast(nextActive ? "Visible en el carrusel" : "Oculto del carrusel", "info");
   }
 
@@ -543,6 +558,7 @@ export default function QuickFastAdminPage() {
       return;
     }
     setItems((prev) => prev.filter((it) => it.id !== item.id));
+    notifyLiveLanding();
     showToast("Imagen eliminada del carrusel", "info");
   }
 
@@ -557,6 +573,7 @@ export default function QuickFastAdminPage() {
         body: JSON.stringify({ orderedIds: reordered.map((it) => it.id) }),
       });
       if (!res.ok) throw new Error("Error reordenando");
+      notifyLiveLanding();
       setOrderStatus("saved");
       setTimeout(() => setOrderStatus((s) => (s === "saved" ? "idle" : s)), 2200);
     } catch {

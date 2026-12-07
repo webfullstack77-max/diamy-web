@@ -164,10 +164,8 @@ export default async function HomePage() {
       {/* Categories */}
       <CategoryGrid categories={categories} />
 
-      {/* Carrusel Navideño Quick & Fast */}
-      {quickFastItems.length > 0 && (
-        <QuickFastCarousel items={quickFastItems} />
-      )}
+      {/* Carrusel Navideño Quick & Fast (auto-actualizable en vivo) */}
+      <QuickFastCarousel items={quickFastItems} />
 
       {/* Simulador de Playeras DTF Banner */}
       <DTFSimulatorPromo />

@@ -28,11 +28,25 @@ const LIGHT_BULBS = [
 
 // Umbral a partir del cual los ítems llenan el ancho completo y se usa loop duplicado sin repeticiones visibles
 const INFINITE_DUPLICATE_THRESHOLD = 6;
+const AUTO_UPDATE_INTERVAL_MS = 10_000; // Revisa cada 10s en vivo si hay fotos nuevas
 
-export default function QuickFastCarousel({ items }: { items: QuickFastItemData[] }) {
+function buildSignature(list: QuickFastItemData[]): string {
+  return list
+    .map((i) => `${i.id}|${i.imageUrl}|${i.description}|${i.order}`)
+    .join("||");
+}
+
+export default function QuickFastCarousel({
+  items: initialItems,
+}: {
+  items: QuickFastItemData[];
+}) {
+  const [liveItems, setLiveItems] = useState<QuickFastItemData[] | null>(null);
+  const items = liveItems ?? initialItems;
+  const signatureRef = useRef<string>(buildSignature(initialItems));
   const trackRef = useRef<HTMLDivElement>(null);
   const [cursorGrabbing, setCursorGrabbing] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [marqueePaused, setMarqueePaused] = useState(false);
 
   const isDragging = useRef(false);
@@ -44,7 +58,61 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
   const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
 
+  const selectedIndex = selectedId ? items.findIndex((i) => i.id === selectedId) : -1;
+  const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
   const useInfiniteDuplicate = items.length >= INFINITE_DUPLICATE_THRESHOLD;
+
+  // Auto-update en vivo: consulta /api/quick-fast cada 10s + al volver a la pestaña + BroadcastChannel instantáneo
+  useEffect(() => {
+    let active = true;
+
+    const fetchLatest = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const res = await fetch("/api/quick-fast", { cache: "no-store" });
+        if (!res.ok) return;
+        const fresh: QuickFastItemData[] = await res.json();
+        if (!active || !Array.isArray(fresh)) return;
+        const nextSig = buildSignature(fresh);
+        if (nextSig !== signatureRef.current) {
+          signatureRef.current = nextSig;
+          setLiveItems(fresh);
+        }
+      } catch {
+        // silenciar errores transitorios de red
+      }
+    };
+
+    const interval = setInterval(fetchLatest, AUTO_UPDATE_INTERVAL_MS);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        fetchLatest();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("diamy-quick-fast");
+        channel.onmessage = () => {
+          fetchLatest();
+        };
+      }
+    } catch {
+      // navegadores sin BroadcastChannel
+    }
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      if (channel) channel.close();
+    };
+  }, []);
 
   const pauseAutoScroll = useCallback((ms = 3500) => {
     pausedRef.current = true;
@@ -62,7 +130,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
 
     const SPEED = 0.65;
     const step = () => {
-      if (!pausedRef.current && selectedIndex === null && track) {
+      if (!pausedRef.current && selectedId === null && track) {
         track.scrollLeft += SPEED;
         const half = track.scrollWidth / 2;
         if (half > 0 && track.scrollLeft >= half) {
@@ -76,7 +144,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [useInfiniteDuplicate, selectedIndex]);
+  }, [useInfiniteDuplicate, selectedId]);
 
   // Drag con mouse y touch (cuando está en modo carrusel completo)
   useEffect(() => {
@@ -156,19 +224,25 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
 
   // Teclado en Lightbox (Escape, flechas)
   useEffect(() => {
-    if (selectedIndex === null) return;
+    if (!selectedId || items.length === 0) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setSelectedIndex(null);
+        setSelectedId(null);
       } else if (e.key === "ArrowRight") {
-        setSelectedIndex((prev) => (prev === null ? null : (prev + 1) % items.length));
+        setSelectedId((prev) => {
+          const idx = items.findIndex((i) => i.id === prev);
+          if (idx === -1) return null;
+          return items[(idx + 1) % items.length].id;
+        });
       } else if (e.key === "ArrowLeft") {
-        setSelectedIndex((prev) =>
-          prev === null ? null : (prev - 1 + items.length) % items.length
-        );
+        setSelectedId((prev) => {
+          const idx = items.findIndex((i) => i.id === prev);
+          if (idx === -1) return null;
+          return items[(idx - 1 + items.length) % items.length].id;
+        });
       }
     };
 
@@ -177,7 +251,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [selectedIndex, items.length]);
+  }, [selectedId, items]);
 
   const scrollByDir = (dir: "left" | "right") => {
     if (!trackRef.current) return;
@@ -190,7 +264,6 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
 
   if (items.length === 0) return null;
 
-  const selectedItem = selectedIndex !== null ? items[selectedIndex] : null;
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://diamylasercut.com.mx").replace(/\/$/, "");
 
@@ -203,12 +276,12 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
   };
 
-  const renderCard = (item: QuickFastItemData, originalIndex: number, key: string) => (
+  const renderCard = (item: QuickFastItemData, _originalIndex: number, key: string) => (
     <div
       key={key}
       onClick={() => {
         if (!dragMoved.current) {
-          setSelectedIndex(originalIndex);
+          setSelectedId(item.id);
         }
         dragMoved.current = false;
       }}
@@ -456,7 +529,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
                     animationDuration: `${singleMarqueeDuration}s`,
                     animationDelay: `-${Math.round(singleMarqueeDuration * 0.4)}s`,
                     animationPlayState:
-                      marqueePaused || selectedIndex !== null ? "paused" : "running",
+                      marqueePaused || selectedId !== null ? "paused" : "running",
                   }}
                 >
                   {items.map((item, idx) => renderCard(item, idx, item.id))}
@@ -468,10 +541,10 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
       </div>
 
       {/* LIGHTBOX: IMAGEN EN GRANDE + DESCRIPCIÓN + PEDIR POR WHATSAPP + X */}
-      {selectedItem && selectedIndex !== null && (
+      {selectedItem && selectedIndex >= 0 && (
         <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
-          onClick={() => setSelectedIndex(null)}
+          onClick={() => setSelectedId(null)}
           role="dialog"
           aria-modal="true"
           aria-label="Vista ampliada de artículo navideño"
@@ -483,7 +556,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
             {/* Botón X grande y claro para cerrar */}
             <button
               type="button"
-              onClick={() => setSelectedIndex(null)}
+              onClick={() => setSelectedId(null)}
               aria-label="Cerrar imagen"
               className="absolute top-3 right-3 z-30 w-10 h-10 rounded-full bg-black/75 hover:bg-red-600 text-white border border-white/25 flex items-center justify-center transition shadow-lg cursor-pointer"
             >
@@ -505,7 +578,9 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
                 <button
                   type="button"
                   onClick={() =>
-                    setSelectedIndex((selectedIndex - 1 + items.length) % items.length)
+                    setSelectedId(
+                      items[(selectedIndex - 1 + items.length) % items.length].id
+                    )
                   }
                   aria-label="Imagen anterior"
                   className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/70 hover:bg-amber-400 hover:text-zinc-950 text-white border border-white/20 flex items-center justify-center transition"
@@ -526,7 +601,9 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
               {items.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedIndex((selectedIndex + 1) % items.length)}
+                  onClick={() =>
+                    setSelectedId(items[(selectedIndex + 1) % items.length].id)
+                  }
                   aria-label="Imagen siguiente"
                   className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/70 hover:bg-amber-400 hover:text-zinc-950 text-white border border-white/20 flex items-center justify-center transition"
                 >
