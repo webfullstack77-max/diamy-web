@@ -51,22 +51,40 @@ export async function POST(request: NextRequest) {
   // Imágenes: comprimir y redimensionar, conservar nombre original
   const raw = Buffer.from(await file.arrayBuffer());
 
+  const urlParams = new URL(request.url).searchParams;
+  const requestedWebp = urlParams.get("format") === "webp";
+  const requestedDesign = urlParams.get("design") === "true";
+
   // Detectar automáticamente si la imagen tiene canal alpha (transparencia)
-  // Si tiene transparencia, preservar como PNG. Si no, comprimir como JPEG.
   const metadata = await sharp(raw).metadata();
   const hasAlpha = metadata.hasAlpha === true && file.type === "image/png";
-  const requestedDesign = new URL(request.url).searchParams.get("design") === "true";
-  const preservePng = hasAlpha || (requestedDesign && file.type === "image/png");
+  const preservePng = !requestedWebp && (hasAlpha || (requestedDesign && file.type === "image/png"));
 
-  const compressed = preservePng
-    ? await sharp(raw)
-        .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
-        .png({ compressionLevel: 9 })
-        .toBuffer()
-    : await sharp(raw)
-        .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 85 })
-        .toBuffer();
+  let compressed: Buffer;
+  let ext: string;
+
+  if (requestedWebp) {
+    compressed = await sharp(raw)
+      .rotate()
+      .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 84, effort: 5 })
+      .toBuffer();
+    ext = "webp";
+  } else if (preservePng) {
+    compressed = await sharp(raw)
+      .rotate()
+      .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    ext = "png";
+  } else {
+    compressed = await sharp(raw)
+      .rotate()
+      .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    ext = "jpg";
+  }
 
   // Limpiar nombre original: quitar caracteres especiales
   const originalName = file.name
@@ -74,8 +92,6 @@ export async function POST(request: NextRequest) {
     .replace(/[^a-zA-Z0-9._-]/g, "-") // reemplazar espacios/chars especiales con -
     .replace(/-+/g, "-")               // colapsar guiones dobles
     .slice(0, 80);                     // máximo 80 chars
-
-  const ext = preservePng ? "png" : "jpg";
 
   // Si ya existe un archivo con ese nombre, agregar sufijo corto para evitar colisión
   const { existsSync } = await import("fs");
@@ -86,5 +102,9 @@ export async function POST(request: NextRequest) {
 
   await writeFile(join(uploadDir, filename), compressed);
 
-  return NextResponse.json({ url: `/uploads/${filename}` });
+  return NextResponse.json({
+    url: `/uploads/${filename}`,
+    size: compressed.length,
+    format: ext,
+  });
 }

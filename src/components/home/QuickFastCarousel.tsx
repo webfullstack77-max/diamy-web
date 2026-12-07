@@ -222,6 +222,7 @@ export default function QuickFastCarousel({ items }: { items: QuickFastItemData[
           alt={item.description || "Artículo Navideño Diamy"}
           className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-500"
           loading="lazy"
+          decoding="async"
           draggable={false}
         />
         {/* Badge sutil de zoom */}

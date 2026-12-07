@@ -235,6 +235,19 @@ function SortableQuickFastCard({
   );
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+interface OptStatus {
+  phase: "optimizing" | "uploading" | "done" | "error";
+  originalSize: number;
+  optimizedSize?: number;
+}
+
 export default function QuickFastAdminPage() {
   const [items, setItems] = useState<QuickFastItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -243,6 +256,7 @@ export default function QuickFastAdminPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [description, setDescription] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [optStatus, setOptStatus] = useState<OptStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
@@ -284,16 +298,16 @@ export default function QuickFastAdminPage() {
     loadItems();
   }, [loadItems]);
 
-  // Optimizar imágenes grandes en el navegador antes de subir (evita bloqueos por peso)
-  const optimizeImageIfNeeded = useCallback(async (file: File): Promise<File> => {
-    if (file.size <= 700 * 1024 || file.type === "image/gif") return file;
+  // Optimizar cualquier imagen en el navegador directamente a WebP ligero (máx 1200px, alta nitidez)
+  const optimizeImageToWebp = useCallback(async (file: File): Promise<File> => {
+    if (file.type === "image/gif") return file;
 
     return new Promise((resolve) => {
       const img = new Image();
       const objectUrl = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(objectUrl);
-        const MAX_DIM = 1400;
+        const MAX_DIM = 1200;
         let { width, height } = img;
         if (width > MAX_DIM || height > MAX_DIM) {
           if (width >= height) {
@@ -309,8 +323,6 @@ export default function QuickFastAdminPage() {
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (!ctx) return resolve(file);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob(
           (blob) => {
@@ -319,10 +331,10 @@ export default function QuickFastAdminPage() {
               file.name && file.name !== "image.png"
                 ? file.name.replace(/\.[^.]+$/, "")
                 : `quick-fast-${Date.now()}`;
-            resolve(new File([blob], `${base}.jpg`, { type: "image/jpeg" }));
+            resolve(new File([blob], `${base}.webp`, { type: "image/webp" }));
           },
-          "image/jpeg",
-          0.88
+          "image/webp",
+          0.84
         );
       };
       img.onerror = () => {
@@ -340,31 +352,34 @@ export default function QuickFastAdminPage() {
         return;
       }
 
+      const originalSize = file.size;
       setUploading(true);
+      setOptStatus({ phase: "optimizing", originalSize });
+
       try {
-        const processed = await optimizeImageIfNeeded(file);
-        const ext =
-          processed.type === "image/png"
-            ? "png"
-            : processed.type === "image/webp"
-            ? "webp"
-            : "jpg";
+        const processed = await optimizeImageToWebp(file);
+        setOptStatus({
+          phase: "uploading",
+          originalSize,
+          optimizedSize: processed.size,
+        });
+
         const safeName =
           processed.name && processed.name !== "image.png"
             ? processed.name
-            : `quick-fast-${Date.now()}.${ext}`;
+            : `quick-fast-${Date.now()}.webp`;
 
         const renamedFile = new File([processed], safeName, { type: processed.type });
         const fd = new FormData();
         fd.append("file", renamedFile);
 
-        const res = await fetch("/api/admin/upload", {
+        const res = await fetch("/api/admin/upload?format=webp", {
           method: "POST",
           body: fd,
         });
 
         const rawText = await res.text();
-        let data: { url?: string; error?: string } = {};
+        let data: { url?: string; size?: number; format?: string; error?: string } = {};
         try {
           data = JSON.parse(rawText);
         } catch {
@@ -378,11 +393,21 @@ export default function QuickFastAdminPage() {
           throw new Error(data.error || "Error al subir imagen");
         }
 
+        const finalSize = typeof data.size === "number" ? data.size : processed.size;
         setImageUrl(data.url);
-        showToast("Imagen lista — escribe la descripción y dale Guardar", "info");
+        setOptStatus({
+          phase: "done",
+          originalSize,
+          optimizedSize: finalSize,
+        });
+        showToast(
+          `✅ Optimizada a WebP (${formatBytes(originalSize)} → ${formatBytes(finalSize)})`,
+          "success"
+        );
         setTimeout(() => descInputRef.current?.focus(), 60);
       } catch (err) {
         console.error(err);
+        setOptStatus({ phase: "error", originalSize });
         showToast(
           err instanceof Error ? err.message : "Error al subir la imagen",
           "error"
@@ -391,7 +416,7 @@ export default function QuickFastAdminPage() {
         setUploading(false);
       }
     },
-    [showToast, optimizeImageIfNeeded]
+    [showToast, optimizeImageToWebp]
   );
 
   // Pegar imagen directamente desde el portapapeles con Ctrl+V en cualquier parte de la página
@@ -463,6 +488,7 @@ export default function QuickFastAdminPage() {
       setItems((prev) => [data, ...prev]);
       setImageUrl("");
       setDescription("");
+      setOptStatus(null);
       showToast("🎄 ¡Guardado! Ya se muestra automáticamente en el carrusel del inicio", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Error al guardar", "error");
@@ -657,11 +683,25 @@ export default function QuickFastAdminPage() {
               }`}
             >
               {uploading ? (
-                <div className="flex flex-col items-center gap-2 text-primary">
+                <div className="flex flex-col items-center gap-2 text-primary px-3">
                   <span className="material-symbol animate-spin" style={{ fontSize: "34px" }}>
                     progress_activity
                   </span>
-                  <span className="text-xs font-semibold">Subiendo imagen...</span>
+                  {optStatus && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-on-surface">
+                        Imagen tamaño: <span className="text-primary">{formatBytes(optStatus.originalSize)}</span>
+                      </p>
+                      <p className="text-xs font-semibold text-amber-700 flex items-center justify-center gap-1">
+                        <span>⚙️</span>
+                        <span>
+                          {optStatus.phase === "optimizing"
+                            ? "Optimizando imagen a WebP..."
+                            : "Guardando WebP optimizada..."}
+                        </span>
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : imageUrl ? (
                 <>
@@ -676,6 +716,7 @@ export default function QuickFastAdminPage() {
                     onClick={(e) => {
                       e.stopPropagation();
                       setImageUrl("");
+                      setOptStatus(null);
                     }}
                     title="Quitar imagen"
                     className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 hover:bg-red-600 text-white flex items-center justify-center shadow transition"
@@ -696,11 +737,57 @@ export default function QuickFastAdminPage() {
                     Arrastra una imagen o haz clic para subir
                   </p>
                   <p className="text-xs text-on-surface-muted">
-                    También puedes pegar directo con <strong>Ctrl + V</strong>
+                    También puedes pegar directo con <strong>Ctrl + V</strong> · Se optimiza a WebP automáticamente
                   </p>
                 </div>
               )}
             </div>
+
+            {/* Indicador en tiempo real de tamaño y optimización WebP */}
+            {optStatus && (
+              <div
+                className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 flex-wrap ${
+                  optStatus.phase === "done"
+                    ? "bg-green-50 border-green-300 text-green-800"
+                    : optStatus.phase === "error"
+                    ? "bg-error/10 border-error/30 text-error"
+                    : "bg-amber-50 border-amber-300 text-amber-900"
+                }`}
+              >
+                <span className="font-semibold">
+                  Imagen tamaño: {formatBytes(optStatus.originalSize)}
+                </span>
+                {optStatus.phase === "optimizing" && (
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <span className="material-symbol animate-spin" style={{ fontSize: "14px" }}>
+                      progress_activity
+                    </span>
+                    Optimizando a WebP...
+                  </span>
+                )}
+                {optStatus.phase === "uploading" && (
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <span className="material-symbol animate-spin" style={{ fontSize: "14px" }}>
+                      progress_activity
+                    </span>
+                    Subiendo WebP ({optStatus.optimizedSize ? formatBytes(optStatus.optimizedSize) : ""})...
+                  </span>
+                )}
+                {optStatus.phase === "done" && optStatus.optimizedSize !== undefined && (
+                  <span className="inline-flex items-center gap-1 font-bold text-green-700">
+                    <span className="material-symbol" style={{ fontSize: "15px" }}>
+                      check_circle
+                    </span>
+                    WebP: {formatBytes(optStatus.optimizedSize)}
+                    {optStatus.originalSize > optStatus.optimizedSize && (
+                      <span className="px-1.5 py-0.5 rounded bg-green-200/80 text-green-900 text-[10px]">
+                        -{Math.round((1 - optStatus.optimizedSize / optStatus.originalSize) * 100)}%
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-2">
               <button
@@ -758,6 +845,7 @@ export default function QuickFastAdminPage() {
                   onClick={() => {
                     setImageUrl("");
                     setDescription("");
+                    setOptStatus(null);
                   }}
                   className="px-4 py-2.5 rounded-xl border border-outline-variant text-on-surface-muted text-sm font-medium hover:bg-surface-container transition"
                 >
